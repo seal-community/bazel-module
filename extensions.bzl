@@ -14,15 +14,17 @@ _config = tag_class(attrs = {
 
 def _seal_impl(mctx):
     # Each lockfile maps to the file name the Seal CLI looks for.
+    # Only the root module's tags count: @sealed mirrors the root repository's paths,
+    # so a dependency's `//:pnpm-lock.yaml` would replace the root's.
     locks, siblings, config = {}, [], None
-    for mod in mctx.modules:
+    for mod in [mod for mod in mctx.modules if mod.is_root]:
         for tag in mod.tags.pnpm:
             locks[tag.lock] = "pnpm-lock.yaml"
 
             # rules_js reads pnpm settings from the files next to the lockfile.
             siblings += [tag.lock.same_package_label("package.json"), tag.lock.same_package_label("pnpm-workspace.yaml")]
         locks |= {tag.lock: "maven_install.json" for tag in mod.tags.maven}
-        if mod.is_root and mod.tags.config:
+        if mod.tags.config:
             config = mod.tags.config[0]
     sealed_repository(
         name = "sealed",
