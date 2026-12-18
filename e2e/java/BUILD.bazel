@@ -1,0 +1,8 @@
+load("@rules_java//java:java_binary.bzl", "java_binary")
+
+java_binary(
+    name = "app",
+    srcs = ["Main.java"],
+    main_class = "e2e.Main",
+    deps = ["@maven//:org_apache_commons_commons_lang3"],
+)

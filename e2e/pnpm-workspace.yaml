@@ -1,0 +1,6 @@
+packages:
+  - apps/*
+  - libs/*
+
+# rules_js requires this setting; this workspace has no packages with install scripts.
+onlyBuiltDependencies: []

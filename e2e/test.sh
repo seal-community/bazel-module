@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+# End-to-end test of the seal_security module, with a stub `seal` CLI and a stub
+# Seal artifact server (see stub/). Needs bazelisk (or BAZEL=bazel), python3 and
+# network access to the npm registry and Maven Central.
+#
+# The stub server listens on 127.0.0.1 and Bazel reaches it through http_proxy
+# under the host name bazel-stub.sealsecurity.io, so the credential helper is
+# registered exactly as customers register it (*.sealsecurity.io).
+set -euo pipefail
+cd "$(dirname "$0")"
+
+BAZEL="${BAZEL:-bazelisk}"
+PORT="${SEAL_STUB_PORT:-18080}"
+OUT="$PWD/stub/out"
+PROJECT=e2e-project
+TOKEN=e2e-token
+
+unset SEAL_TOKEN SEAL_PROJECT SEAL_REQUIRED SEAL_EPOCH
+export SEAL_CLI_PATH="$PWD/stub/seal"
+export http_proxy="http://127.0.0.1:$PORT"
+
+step() { printf '\n=== %s\n' "$*"; }
+fail() { echo "FAIL: $*" >&2; exit 1; }
+
+mkdir -p "$OUT"
+rm -f "$OUT/cli.log" "$OUT/server.log"
+python3 -I stub/make_fixtures.py "$OUT" "http://127.0.0.1:$PORT" http://bazel-stub.sealsecurity.io
+python3 -I stub/server.py "$OUT" "$PORT" "$PROJECT" "$TOKEN" &
+SERVER_PID=$!
+sleep 1
+kill -0 "$SERVER_PID" || fail "the stub server did not start"
+cp pnpm-lock.yaml "$OUT/pnpm-lock.yaml.orig"
+cleanup() {
+  local status=$?
+  kill "$SERVER_PID"
+  wait "$SERVER_PID" 2>/dev/null || true
+  cp "$OUT/pnpm-lock.yaml.orig" pnpm-lock.yaml
+  exit "$status"
+}
+trap cleanup EXIT
+
+cli_runs() { if [ -f "$OUT/cli.log" ]; then wc -l <"$OUT/cli.log" | tr -d ' '; else echo 0; fi; }
+expect_runs() { [ "$(cli_runs)" = "$1" ] || fail "expected $1 seal CLI runs, got $(cli_runs) ($2)"; echo "ok: $(cli_runs) seal CLI runs ($2)"; }
+expect_new_runs() { expect_runs $((BASE + $1)) "$2"; }
+quiet() { "$@" >"$OUT/last.log" 2>&1 || { cat "$OUT/last.log" >&2; fail "command failed: $*"; }; }
+run() { "$BAZEL" run "$@" 2>"$OUT/last.log" || { cat "$OUT/last.log" >&2; fail "bazel run $* failed"; }; }
+build() { quiet "$BAZEL" build "$@" //apps/web //java:app; }
+expect_output() {
+  local out
+  out=$(run "$1")
+  echo "$out"
+  grep -qxF "$2" <<<"$out" || fail "$1 should print '$2'"
+}
+
+step "No SEAL_TOKEN: the original lockfiles pass through"
+expect_output //apps/web 'lodash 4.17.21'
+expect_output //java:app 'commons-lang3 sealed: false'
+expect_runs 0 "the CLI does not run without a token"
+
+step "SEAL_REQUIRED=1 without SEAL_TOKEN fails the build"
+if SEAL_REQUIRED=1 "$BAZEL" build //apps/web >"$OUT/required.log" 2>&1; then fail "build should fail"; fi
+grep -q 'SEAL_REQUIRED is set but SEAL_TOKEN is empty' "$OUT/required.log" || fail "missing error message"
+echo "ok: $(grep -m1 -o 'SEAL_REQUIRED is set[^.]*' "$OUT/required.log")"
+
+export SEAL_TOKEN="$TOKEN" SEAL_PROJECT="$PROJECT" SEAL_REQUIRED=1
+
+step "With SEAL_TOKEN: both lockfiles are sealed"
+expect_output //apps/web 'lodash 4.17.21-sp1'
+expect_output //apps/web 'Hello, Bazel!' >/dev/null
+expect_output //java:app 'commons-lang3 sealed: true'
+expect_runs 2 "one run per lockfile"
+
+step "Bazel downloads the sealed artifacts with the credential helper's header"
+# Fetch again with an empty repository cache so that Bazel has to download them.
+empty_cache=$(mktemp -d)
+quiet "$BAZEL" fetch --force --repository_cache="$empty_cache" --credential_helper_cache_duration=0 \
+  --repo=@@aspect_rules_js++npm+npm__lodash__4.17.21 \
+  --repo=@@rules_jvm_external++maven+org_apache_commons_commons_lang3_3_12_0_sp1
+rm -rf "$empty_cache"
+echo "seal CLI runs so far: $(cli_runs)"
+grep 'user-agent=Bazel' "$OUT/server.log" || fail "Bazel never reached the stub server"
+for path in /npm/lodash/-/lodash-4.17.21-sp1.tgz /maven/org/apache/commons/commons-lang3/3.12.0+sp1/commons-lang3-3.12.0+sp1.jar; do
+  grep -q "^200 host=bazel-stub.sealsecurity.io path=$path authorization=valid user-agent=Bazel" "$OUT/server.log" ||
+    fail "no authorized Bazel download of $path"
+done
+if grep 'user-agent=Bazel' "$OUT/server.log" | grep -qv '^200'; then fail "Bazel sent a request without valid credentials"; fi
+
+step "The rules_img image contains the sealed lodash"
+quiet "$BAZEL" build //apps/web:image --output_groups=+oci_layout \
+  --@rules_img//img/settings:shallow_oci_layout=i_know_what_i_am_doing
+found=""
+for blob in bazel-bin/apps/web/image_oci_layout/blobs/sha256/*; do
+  manifest=$(tar -tzf "$blob" 2>/dev/null | grep -E '/lodash@4\.17\.21/node_modules/lodash/package\.json$' || true)
+  [ -n "$manifest" ] || continue
+  found=$(tar -xzOf "$blob" "$manifest" | python3 -c 'import json, sys; print(json.load(sys.stdin)["version"])')
+  tar -tzf "$blob" | grep -q '/lodash/SEALED_BY_SEAL_STUB$' || fail "sealed marker missing from the image"
+done
+[ "$found" = "4.17.21-sp1" ] || fail "image has lodash '$found', expected 4.17.21-sp1"
+echo "ok: image layer has lodash $found"
+echo "seal CLI runs so far: $(cli_runs)"
+
+step "@sealed runs again only when its inputs change"
+build
+BASE=$(cli_runs)
+build
+expect_new_runs 0 "no change"
+UNRELATED=1 build --repo_env=UNRELATED=1
+expect_new_runs 0 "unrelated environment variable"
+touch pnpm-lock.yaml maven_install.json package.json
+build
+expect_new_runs 0 "lockfiles touched, content unchanged"
+SEAL_EPOCH=2 build
+expect_new_runs 2 "SEAL_EPOCH changed"
+SEAL_EPOCH=2 build
+expect_new_runs 2 "SEAL_EPOCH unchanged"
+echo "# e2e" >>pnpm-lock.yaml
+SEAL_EPOCH=2 build
+expect_new_runs 4 "pnpm-lock.yaml changed"
+cp "$OUT/pnpm-lock.yaml.orig" pnpm-lock.yaml
+SEAL_EPOCH=2 SEAL_TOKEN=wrong-token SEAL_REQUIRED= "$BAZEL" build //apps/web >"$OUT/wrong-token.log" 2>&1 && fail "a rejected token should fail the build"
+grep -q 'seal (stub): could not download' "$OUT/wrong-token.log" || fail "the CLI did not run again for the new token"
+expect_new_runs 4 "SEAL_TOKEN changed (the stub CLI failed before logging)"
+echo "ok: CLI failure fails the build by default"
+
+printf '\nAll checks passed.\n'

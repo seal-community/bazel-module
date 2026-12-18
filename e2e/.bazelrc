@@ -1,0 +1,4 @@
+# Seal: send SEAL_PROJECT/SEAL_TOKEN to Seal's artifact servers only.
+common --credential_helper=*.sealsecurity.io=%workspace%/tools/seal-credential-helper
+
+try-import %workspace%/.bazelrc.user

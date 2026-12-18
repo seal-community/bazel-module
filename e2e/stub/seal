@@ -1,0 +1,107 @@
+#!/usr/bin/env python3
+"""Stand-in for `seal fix --mode <mode> --lockfile <dir>` until the real CLI ships it.
+
+Makes the same lockfile edits the CLI will make, using out/fixtures.json:
+  pnpm-lock.yaml:     the entry's resolution becomes {integrity: <sealed>, tarball: <Seal URL>}
+  maven_install.json: (v4) the version becomes +spN, with its sha256, request
+                      metadata and record hash updated, listed under Seal's repository
+Like the CLI, it first downloads each sealed artifact from the Seal server with
+SEAL_PROJECT:SEAL_TOKEN, so it fails when the server is down or rejects the token.
+Every run is appended to out/cli.log.
+"""
+
+import base64
+import json
+import os
+import re
+import sys
+import time
+import urllib.parse
+import urllib.request
+
+OUT = os.path.join(os.path.dirname(os.path.realpath(__file__)), "out")
+
+
+def die(msg: str) -> None:
+    print(f"seal (stub): {msg}", file=sys.stderr)
+    sys.exit(1)
+
+
+def download(fixtures: dict, url: str) -> None:
+    parts = urllib.parse.urlsplit(url)
+    request = urllib.request.Request(fixtures["server"] + parts.path, headers={"Host": parts.netloc})
+    credentials = f"{os.environ.get('SEAL_PROJECT', '')}:{os.environ['SEAL_TOKEN']}".encode()
+    request.add_header("Authorization", "Basic " + base64.b64encode(credentials).decode())
+    try:
+        urllib.request.urlopen(request, timeout=10).read()
+    except OSError as e:
+        die(f"could not download {url}: {e}")
+
+
+def fix_pnpm(path: str, fixtures: dict) -> list[str]:
+    text = open(path).read()
+    fixed = []
+    for key, sealed in fixtures["npm"].items():
+        download(fixtures, sealed["tarball"])
+        pattern = re.compile(rf"^(  '?{re.escape(key)}'?:\n    resolution: )\{{[^}}]*\}}", re.M)
+        text, count = pattern.subn(rf"\1{{integrity: {sealed['integrity']}, tarball: {sealed['tarball']}}}", text)
+        fixed += [key] * count
+    open(path, "w").write(text)
+    return fixed
+
+
+def java_string_hash(s: str) -> int:
+    h = 0
+    for c in s:
+        h = (31 * h + ord(c)) & 0xFFFFFFFF
+    return h - (1 << 32) if h >= 1 << 31 else h
+
+
+def fix_maven(path: str, fixtures: dict) -> list[str]:
+    lock = json.load(open(path))
+    if lock.get("version") != "4":
+        die("the stub only edits rules_jvm_external v4 lock files")
+    fixed = []
+    for row in lock["artifacts"]:
+        sealed = fixtures["maven"].get(row[0])
+        if not sealed:
+            continue
+        download(fixtures, sealed["repository"].rstrip("/") + "/" + "/".join(
+            [*row[0].split(":")[0].split("."), row[0].split(":")[1], sealed["version"], f"{row[0].split(':')[1]}-{sealed['version']}.jar"]))
+        group, artifact, version = row[0].split(":")
+        identity = f"{group}:{artifact}"
+        row[0], row[1] = f"{identity}:{sealed['version']}", sealed["sha256"]
+        meta = row[3] if len(row) == 4 else {}
+        # A request without "version" means "the version in this record"; keep the original one.
+        meta["requests"] = [r if "version" in r else {**r, "version": version} for r in meta.get("requests", [])]
+        for members in lock["repositories"].values():
+            if identity in members:
+                members.remove(identity)
+        lock["repositories"].setdefault(sealed["repository"], []).append(identity)
+        # rules_jvm_external's per-record hash: Starlark hash() of this JSON, i.e. Java's String.hashCode.
+        children = sorted(lock["dependencies"].get(identity, []))
+        local, skipped = identity in lock.get("m2local_artifacts", []), identity in lock.get("skipped", [])
+        row[2] = java_string_hash(json.dumps([row[0], row[1], children, meta, local, skipped], separators=(",", ":")))
+        fixed.append(identity)
+    json.dump(lock, open(path, "w"), indent=2)
+    return fixed
+
+
+def main(argv: list[str]) -> None:
+    if len(argv) != 5 or argv[0] != "fix" or argv[1] != "--mode" or argv[3] != "--lockfile":
+        die("usage: seal fix --mode <mode> --lockfile <dir>")
+    if not os.environ.get("SEAL_TOKEN"):
+        die("SEAL_TOKEN is not set")
+    fixtures = json.load(open(os.path.join(OUT, "fixtures.json")))
+    directory = argv[4]
+    fixed = []
+    for name, fixer in [("pnpm-lock.yaml", fix_pnpm), ("maven_install.json", fix_maven)]:
+        if os.path.exists(os.path.join(directory, name)):
+            fixed += fixer(os.path.join(directory, name), fixtures)
+    with open(os.path.join(OUT, "cli.log"), "a") as log:
+        log.write(f"{time.time():.0f} mode={argv[2]} files={sorted(os.listdir(directory))} sealed={fixed}\n")
+    print(f"seal (stub): sealed {', '.join(fixed) or 'nothing'}")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

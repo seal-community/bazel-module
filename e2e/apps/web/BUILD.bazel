@@ -1,0 +1,36 @@
+load("@aspect_rules_js//js:defs.bzl", "js_binary", "js_image_layer")
+load("@npm//:defs.bzl", "npm_link_all_packages")
+load("@rules_img//img:image.bzl", "image_manifest")
+
+npm_link_all_packages(name = "node_modules")
+
+js_binary(
+    name = "web",
+    data = [
+        ":node_modules/@e2e/greet",
+        ":node_modules/lodash",
+    ],
+    entry_point = "main.js",
+)
+
+js_image_layer(
+    name = "layers",
+    binary = ":web",
+    platform = select({
+        "@platforms//cpu:arm64": "//platform:linux_arm64",
+        "@platforms//cpu:x86_64": "//platform:linux_amd64",
+    }),
+    root = "/app",
+)
+
+image_manifest(
+    name = "image",
+    base = "@debian",
+    entrypoint = ["/app/apps/web/web"],
+    layers = [":layers"],
+    platform = select({
+        "@platforms//cpu:arm64": "//platform:linux_arm64",
+        "@platforms//cpu:x86_64": "//platform:linux_amd64",
+    }),
+    working_dir = "/app/apps/web/web.runfiles/_main",
+)

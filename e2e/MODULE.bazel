@@ -1,0 +1,55 @@
+module(name = "seal_security_e2e")
+
+bazel_dep(name = "seal_security", version = "0.0.0")
+local_path_override(
+    module_name = "seal_security",
+    path = "..",
+)
+
+bazel_dep(name = "aspect_bazel_lib", version = "2.22.5")
+bazel_dep(name = "aspect_rules_js", version = "3.6.1")
+bazel_dep(name = "platforms", version = "1.1.0")
+bazel_dep(name = "rules_img", version = "0.3.28")
+bazel_dep(name = "rules_java", version = "10.0.0")
+bazel_dep(name = "rules_jvm_external", version = "7.3")
+bazel_dep(name = "rules_nodejs", version = "6.7.7")
+
+seal = use_extension("@seal_security//:extensions.bzl", "seal")
+seal.pnpm(lock = "//:pnpm-lock.yaml")
+seal.maven(lock = "//:maven_install.json")
+use_repo(seal, "sealed")
+
+npm = use_extension("@aspect_rules_js//npm:extensions.bzl", "npm")
+npm.npm_translate_lock(
+    name = "npm",
+    data = [
+        "//:package.json",
+        "//:pnpm-workspace.yaml",
+        "//apps/web:package.json",
+        "//libs/greet:package.json",
+    ],
+    pnpm_lock = "@sealed//:pnpm-lock.yaml",
+    verify_node_modules_ignored = "//:.bazelignore",
+)
+use_repo(npm, "npm")
+
+maven = use_extension("@rules_jvm_external//:extensions.bzl", "maven")
+maven.install(
+    artifacts = ["org.apache.commons:commons-lang3:3.12.0"],
+    lock_file = "@sealed//:maven_install.json",
+    repositories = ["https://repo1.maven.org/maven2"],
+)
+use_repo(maven, "maven")
+
+pull = use_repo_rule("@rules_img//img:pull.bzl", "pull")
+
+pull(
+    name = "debian",
+    digest = "sha256:0d01188e8dd0ac63bf155900fad49279131a876a1ea7fac917c62e87ccb2732d",
+    registries = [
+        "mirror.gcr.io",
+        "index.docker.io",
+    ],
+    repository = "library/debian",
+    tag = "latest",
+)

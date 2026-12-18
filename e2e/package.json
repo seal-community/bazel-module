@@ -1,0 +1,5 @@
+{
+  "name": "seal-bazel-e2e",
+  "private": true,
+  "packageManager": "pnpm@10.24.0"
+}

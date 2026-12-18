@@ -1,0 +1,9 @@
+{
+  "name": "@e2e/web",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "@e2e/greet": "workspace:*",
+    "lodash": "4.17.21"
+  }
+}
