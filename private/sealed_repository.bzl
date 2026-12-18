@@ -1,4 +1,4 @@
-"""Repository rule behind `@sealed`: copies the lockfiles and runs `seal fix --lockfile` on them."""
+"""Repository rule behind `@sealed`: copies the lockfiles and runs `seal fix --manifest-only` on them."""
 
 CLI_VERSION = "0.3.400"
 
@@ -100,7 +100,7 @@ def _sealed_repository_impl(rctx):
             # The CLI loads .seal-config.yml from the folder it fixes.
             if rctx.attr.config_file:
                 rctx.file(work + "/.seal-config.yml", rctx.read(rctx.attr.config_file), executable = False)
-            cmd = [cli, "fix", "--mode", rctx.attr.mode, "--lockfile", str(rctx.path(work))]
+            cmd = [cli, "fix", "--mode", rctx.attr.mode, "--manifest-only", str(rctx.path(work))]
             result = rctx.execute(cmd, environment = env, timeout = 600, quiet = False)
             if result.return_code == 0:
                 rctx.file(_dest(label), rctx.read(work + "/" + cli_name), executable = False)

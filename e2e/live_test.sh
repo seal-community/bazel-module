@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Live end-to-end test of the seal_security module against Seal's backend and
-# artifact servers: the real `seal fix --lockfile`, and Bazel downloading the
+# artifact servers: the real `seal fix --manifest-only`, and Bazel downloading the
 # sealed packages from npm.sealsecurity.io and maven.sealsecurity.io through the
 # credential helper. No proxy, no stub. Then real `seal fix` on a Gradle project.
 #
 # Needs SEAL_TOKEN in the environment (skipped otherwise), and a Seal CLI with
-# `seal fix --lockfile`: SEAL_CLI_PATH, or the CLI release the module pins.
+# `seal fix --manifest-only`: SEAL_CLI_PATH, or the CLI release the module pins.
 # Not run in CI: this repository is public and has no Seal token.
 #
 #   SEAL_TOKEN=... [SEAL_PROJECT=bazel-e2e] [SEAL_CLI_PATH=/abs/seal] [USE_BAZEL_VERSION=8.x] ./live_test.sh
@@ -66,8 +66,8 @@ else
     chmod +x "$CLI"
   fi
 fi
-if ! "$CLI" fix --help 2>&1 | grep -- '--lockfile' >/dev/null; then
-  echo "SKIP: $CLI ($("$CLI" version 2>/dev/null | head -1)) has no 'seal fix --lockfile'; set SEAL_CLI_PATH to a CLI that has it"
+if ! "$CLI" fix --help 2>&1 | grep -- '--manifest-only' >/dev/null; then
+  echo "SKIP: $CLI ($("$CLI" version 2>/dev/null | head -1)) has no 'seal fix --manifest-only'; set SEAL_CLI_PATH to a CLI that has it"
   exit 0
 fi
 echo "Seal CLI: $CLI ($("$CLI" version 2>/dev/null | head -1))"
@@ -203,7 +203,7 @@ restart
 )
 
 # --- Sealed ------------------------------------------------------------------
-step "With SEAL_TOKEN: seal fix --lockfile runs against Seal's backend"
+step "With SEAL_TOKEN: seal fix --manifest-only runs against Seal's backend"
 restart
 export SEAL_REQUIRED=1
 quiet sealed-fetch "$BAZEL" build //apps/web //java:app

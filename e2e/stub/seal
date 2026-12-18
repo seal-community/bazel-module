@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stand-in for `seal fix --mode <mode> --lockfile <dir>` until the real CLI ships it.
+"""Stand-in for `seal fix --mode <mode> --manifest-only <dir>` until the real CLI ships it.
 
 Makes the same lockfile edits the CLI will make, using out/fixtures.json:
   pnpm-lock.yaml:     the entry's resolution becomes {integrity: <sealed>, tarball: <Seal URL>}
@@ -88,8 +88,8 @@ def fix_maven(path: str, fixtures: dict) -> list[str]:
 
 
 def main(argv: list[str]) -> None:
-    if len(argv) != 5 or argv[0] != "fix" or argv[1] != "--mode" or argv[3] != "--lockfile":
-        die("usage: seal fix --mode <mode> --lockfile <dir>")
+    if len(argv) != 5 or argv[0] != "fix" or argv[1] != "--mode" or argv[3] != "--manifest-only":
+        die("usage: seal fix --mode <mode> --manifest-only <dir>")
     if not os.environ.get("SEAL_TOKEN"):
         die("SEAL_TOKEN is not set")
     fixtures = json.load(open(os.path.join(OUT, "fixtures.json")))

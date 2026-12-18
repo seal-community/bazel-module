@@ -4,7 +4,7 @@ Seal Security module for Bazel: seal your open-source dependencies at build time
 
 The module adds one repository, `@sealed`. It copies your lockfiles, runs the
 [Seal CLI](https://github.com/seal-community/cli) on the copies
-(`seal fix --lockfile`), and exports the result. Point your package rules at
+(`seal fix --manifest-only`), and exports the result. Point your package rules at
 `@sealed` instead of at your own lockfiles. Then every build uses Seal's sealed
 versions of vulnerable packages, and you never commit a change per fix. All the
 sealing logic stays in the CLI: modes, rules, `.seal-actions.yml`,
@@ -202,7 +202,7 @@ seal.config(
   (`@maven//:<group>_<artifact>`).
 - Only plain jars are sealed in `maven_install.json`. Shaded copies of a
   package inside another jar are not sealed.
-- Silence rules are not applied in lockfile mode.
+- Silence rules are not applied by `seal fix --manifest-only`.
 
 ## Testing
 
@@ -224,7 +224,7 @@ packages independently and compares them byte for byte with the app's runfiles,
 the Java classpath and `_deploy.jar`, and the JS and Java images. It also checks
 `rules_jvm_external` lock formats v2 and v3, `config_file`, and the CLI's
 Gradle flow on [`e2e/gradle`](e2e/gradle). It needs a CLI with
-`seal fix --lockfile`, and it doesn't run in CI.
+`seal fix --manifest-only`, and it doesn't run in CI.
 
 ```sh
 export SEAL_TOKEN=... SEAL_PROJECT=...
