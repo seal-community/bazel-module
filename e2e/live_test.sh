@@ -311,7 +311,7 @@ BASE=$(cli_runs)
 SEAL_PROJECT="$config_project" quiet config-file "$BAZEL" build //apps/web //java:app
 expect_new_runs 2 "config_file added"
 cli_output "$(log config-file)" | grep -oE '(using project-id|created new project|project name): [^ ]+' | show
-cli_output "$(log config-file)" | grep -qxE ".*created new project: $config_name *" ||
+[ "$(cli_output "$(log config-file)" | sed -n 's/.*created new project: \([^ ]*\).*/\1/p')" = "$config_name" ] ||
   fail "the new project is not named after project-name in .seal-config.yml"
 ok "SEAL_PROJECT=$config_project was created with the name $config_name, from .seal-config.yml"
 echo '# edited' >>.seal-config.yml
