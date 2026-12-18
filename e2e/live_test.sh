@@ -162,7 +162,7 @@ expect_java() {
     jar="$jar" classpath=bazel-bin/java/app classes=bazel-bin/java/app_deploy.jar >"$(log "$1-jars")" 2>&1 ||
     { sed "s|$external/||" "$(log "$1-jars")" | show >&2; fail "verify_jvm: the Java build does not hold the bytes of commons-lang3 $2"; }
   sed "s|$external/||" "$(log "$1-jars")" | show
-  grep -E '^MATCH +reference ' "$(log "$1-jars")" | grep -qF "reference ${3%/}/org/apache/commons/commons-lang3/$2/commons-lang3-$2.jar " ||
+  grep -E '^MATCH +reference ' "$(log "$1-jars")" | grep -F "reference ${3%/}/org/apache/commons/commons-lang3/$2/commons-lang3-$2.jar " >/dev/null ||
     fail "commons-lang3 $2 does not come from $3"
   ok "//java:app runs commons-lang3 $2, and its classpath jar and app_deploy.jar hold the bytes of the jar from $3"
 }
