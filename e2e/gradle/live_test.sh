@@ -57,3 +57,10 @@ echo "$out" | sed "s|$(pwd -P)/||; s/^/  | /"
 grep -qxF "classpath: $jar_real" <<<"$out" || fail "the Gradle build does not take commons-lang3 from .seal-gradle"
 grep -qxF 'commons-lang3 version: 3.12.0+sp1' <<<"$out" || fail "the Gradle build does not run with the sealed commons-lang3"
 ok "the Gradle build runs with the sealed commons-lang3"
+
+# The jar on Gradle's runtime classpath is Seal's jar, byte for byte.
+sealed_url=https://maven.sealsecurity.io/org/apache/commons/commons-lang3/3.12.0+sp1/commons-lang3-3.12.0+sp1.jar
+python3 -I "$SRC/../tools/verify_jvm.py" --url "$sealed_url" jar="$jar_real" classes="$jar_real" >"$WORK/verify.log" 2>&1 ||
+  { cat "$WORK/verify.log" >&2; fail "the jar on Gradle's runtime classpath is not Seal's commons-lang3 3.12.0+sp1"; }
+sed "s|$(pwd -P)/||; s/^/  | /" "$WORK/verify.log"
+ok "the jar on Gradle's runtime classpath is $sealed_url, byte for byte"
