@@ -1,0 +1,22 @@
+{
+  "homepage": "https://github.com/seal-community/bazel-module",
+  "maintainers": [
+    {
+      "name": "<MAINTAINER_1_NAME>",
+      "email": "<MAINTAINER_1_EMAIL>",
+      "github": "<MAINTAINER_1_GITHUB>",
+      "github_user_id": 0
+    },
+    {
+      "name": "<MAINTAINER_2_NAME>",
+      "email": "<MAINTAINER_2_EMAIL>",
+      "github": "<MAINTAINER_2_GITHUB>",
+      "github_user_id": 0
+    }
+  ],
+  "repository": [
+    "github:seal-community/bazel-module"
+  ],
+  "versions": [],
+  "yanked_versions": {}
+}

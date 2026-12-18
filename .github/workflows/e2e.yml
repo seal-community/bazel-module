@@ -1,0 +1,27 @@
+name: e2e
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache Bazel downloads
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/bazel-repo
+          key: bazel-repo-${{ hashFiles('e2e/MODULE.bazel', 'e2e/.bazelversion') }}
+          restore-keys: bazel-repo-
+      - name: Run the e2e test with the stub Seal CLI and server
+        working-directory: e2e
+        run: |
+          echo "common --repository_cache=$HOME/.cache/bazel-repo" > .bazelrc.user
+          ./test.sh

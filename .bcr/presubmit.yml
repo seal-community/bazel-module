@@ -1,0 +1,27 @@
+matrix:
+  platform: ["debian11", "ubuntu2204", "macos", "macos_arm64"]
+  bazel: ["8.x", "9.x"]
+
+tasks:
+  verify_targets:
+    name: "Verify the module builds"
+    platform: ${{ platform }}
+    bazel: ${{ bazel }}
+    build_targets:
+      - "@seal_security//:all"
+      - "@seal_security//private:all"
+
+# The test module builds without SEAL_TOKEN, so @sealed passes the lockfiles through
+# unchanged. The sealing path is covered by e2e/test.sh in the module's own CI.
+bcr_test_module:
+  module_path: "e2e"
+  matrix:
+    platform: ["debian11", "ubuntu2204", "macos", "macos_arm64"]
+    bazel: ["8.x", "9.x"]
+  tasks:
+    run_test_module:
+      name: "Build the test module"
+      platform: ${{ platform }}
+      bazel: ${{ bazel }}
+      build_targets:
+        - "//..."
