@@ -22,7 +22,8 @@ def _seal_impl(mctx):
             locks[tag.lock] = "pnpm-lock.yaml"
 
             # rules_js reads pnpm settings from the files next to the lockfile.
-            siblings += [tag.lock.same_package_label("package.json"), tag.lock.same_package_label("pnpm-workspace.yaml")]
+            # Each only once: Bazel 8 and earlier reject a label listed twice.
+            siblings += [s for s in [tag.lock.same_package_label("package.json"), tag.lock.same_package_label("pnpm-workspace.yaml")] if s not in siblings]
         locks |= {tag.lock: "maven_install.json" for tag in mod.tags.maven}
         if mod.tags.config:
             config = mod.tags.config[0]
