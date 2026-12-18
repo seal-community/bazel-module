@@ -74,10 +74,12 @@ def _sealed_repository_impl(rctx):
             # rules_js applies pnpm patches from the lockfile's repository, so they come along.
             if label.name.endswith((".yaml", ".yml")):
                 for patch in _patch_paths(rctx.read(path)):
-                    patch_label = label.same_package_label(patch)
-                    rctx.watch(patch_label)
-                    if patch not in exported[label.package] and rctx.path(patch_label).exists:
-                        rctx.file(_dest(patch_label), rctx.read(patch_label), executable = False)
+                    # A path, not a label: it may start with ./ or cross into a subpackage.
+                    patch = patch.removeprefix("./")
+                    patch_path = path.dirname.get_child(patch)
+                    rctx.watch(patch_path)
+                    if patch not in exported[label.package] and patch_path.exists:
+                        rctx.file(_dest(label).removesuffix(label.name) + patch, rctx.read(patch_path), executable = False)
                         exported[label.package].append(patch)
 
     if rctx.attr.config_file:

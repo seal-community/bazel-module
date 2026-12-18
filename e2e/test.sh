@@ -37,7 +37,7 @@ cleanup() {
   wait "$SERVER_PID" 2>/dev/null || true
   cp "$OUT/pnpm-lock.yaml.orig" pnpm-lock.yaml
   cp "$OUT/MODULE.bazel.orig" MODULE.bazel
-  rm -f .seal-config.yml
+  rm -rf .seal-config.yml patches
   exit "$status"
 }
 trap cleanup EXIT
@@ -142,10 +142,29 @@ SEAL_EPOCH=2 build
 expect_new_runs 8 ".seal-config.yml touched, content unchanged"
 cp "$OUT/MODULE.bazel.orig" MODULE.bazel
 rm .seal-config.yml
+SEAL_EPOCH=2 build
+expect_new_runs 10 "config_file removed"
+# Bazel doesn't watch SEAL_TOKEN, so that its value is never recorded.
+SEAL_EPOCH=2 SEAL_TOKEN=another-token build
+expect_new_runs 10 "only SEAL_TOKEN changed"
 
+# SEAL_REQUIRED changes here, which runs @sealed again, now with a rejected token.
 SEAL_EPOCH=2 SEAL_TOKEN=wrong-token SEAL_REQUIRED= "$BAZEL" build //apps/web >"$OUT/wrong-token.log" 2>&1 && fail "a rejected token should fail the build"
-grep -q 'seal (stub): could not download' "$OUT/wrong-token.log" || fail "the CLI did not run again for the new token"
-expect_new_runs 8 "SEAL_TOKEN changed (the stub CLI failed before logging)"
+grep -q 'seal (stub): could not download' "$OUT/wrong-token.log" || fail "the CLI did not run again with the rejected token"
+expect_new_runs 10 "SEAL_REQUIRED changed, the CLI ran with a rejected token and failed before logging"
 echo "ok: CLI failure fails the build by default"
+
+step "pnpm patches are copied into @sealed, from a subpackage and with a leading ./"
+mkdir -p patches
+touch patches/BUILD.bazel
+printf 'diff --git a/e2e.txt b/e2e.txt\nnew file mode 100644\n--- /dev/null\n+++ b/e2e.txt\n@@ -0,0 +1 @@\n+e2e\n' >patches/lodash.patch
+printf '\npatchedDependencies:\n  lodash@4.17.21:\n    hash: e2e\n    path: ./patches/lodash.patch\n' >>pnpm-lock.yaml
+SEAL_TOKEN= SEAL_REQUIRED= quiet "$BAZEL" fetch --repo=@sealed
+sealed="$("$BAZEL" info output_base 2>/dev/null)/external/seal_security++seal+sealed"
+cmp patches/lodash.patch "$sealed/patches/lodash.patch" || fail "the patch was not copied into @sealed"
+grep -qF '"patches/lodash.patch"' "$sealed/BUILD.bazel" || fail "@sealed does not export patches/lodash.patch: $(cat "$sealed/BUILD.bazel")"
+echo "ok: @sealed//:patches/lodash.patch is a copy of ./patches/lodash.patch, though patches/ is a package"
+cp "$OUT/pnpm-lock.yaml.orig" pnpm-lock.yaml
+rm -r patches
 
 printf '\nAll checks passed.\n'

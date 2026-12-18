@@ -7,7 +7,7 @@ The module adds one repository, `@sealed`. It copies your lockfiles, runs the
 (`seal fix --lockfile`), and exports the result. Point your package rules at
 `@sealed` instead of at your own lockfiles. Then every build uses Seal's sealed
 versions of vulnerable packages, and you never commit a change per fix. All the
-sealing logic stays in the CLI: modes, rules, `.seal-actions.yml`, silencing,
+sealing logic stays in the CLI: modes, rules, `.seal-actions.yml`,
 malicious-package checks, signature checks and reporting.
 
 Your own lockfiles are never edited. Without `SEAL_TOKEN` (for example on a
@@ -109,11 +109,9 @@ export SEAL_EPOCH="$(date -u +%F)"   # optional: picks up new sealed versions da
 bazel build //...
 ```
 
-Don't pass the token as `--repo_env=SEAL_TOKEN=<value>`. The credential helper
-doesn't see `--repo_env` values, so downloads from Seal fail with 401, and the
-token is written to the build logs. If you want to list the variables
-explicitly, use the name-only form, which reads the value from the environment:
-`--repo_env=SEAL_TOKEN`.
+Export the token rather than passing it with `--repo_env`. The credential
+helper doesn't see `--repo_env` values, so downloads from Seal fail with 401,
+and `--repo_env=SEAL_TOKEN=<value>` writes the token to the build logs.
 
 ## Environment variables
 
