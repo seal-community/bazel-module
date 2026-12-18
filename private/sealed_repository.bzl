@@ -57,7 +57,9 @@ def _patch_paths(text):
     return paths
 
 def _sealed_repository_impl(rctx):
-    token = rctx.getenv("SEAL_TOKEN", "")
+    # Not rctx.getenv: Bazel would write the token to the repository's marker file, which
+    # `bazel vendor` copies into the vendor directory, and print it when the value changes.
+    token = rctx.os.environ.get("SEAL_TOKEN", "")
     required = rctx.getenv("SEAL_REQUIRED", "") in ["1", "true", "yes"]
     rctx.getenv("SEAL_EPOCH")  # Read only so that a new value runs this rule again.
 

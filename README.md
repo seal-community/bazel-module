@@ -124,8 +124,11 @@ explicitly, use the name-only form, which reads the value from the environment:
 
 `@sealed` runs again only when a lockfile's content (or the copied
 `package.json` / `pnpm-workspace.yaml`) changes, or when one of the variables
-above changes. Otherwise Bazel reuses the result, including after a server
-restart.
+above other than `SEAL_TOKEN` changes. Otherwise Bazel reuses the result,
+including after a server restart. Bazel would store and print the value of a
+variable it watches, so it doesn't watch `SEAL_TOKEN`: after you set it for the
+first time without also setting `SEAL_REQUIRED`, change `SEAL_EPOCH` to seal
+the next build.
 
 ## Settings
 
