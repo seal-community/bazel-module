@@ -184,6 +184,17 @@ unsealed and sealed builds, the image contents, and when `@sealed` runs again.
 cd e2e && ./test.sh
 ```
 
+[`e2e/live_test.sh`](e2e/live_test.sh) runs the same workspace against Seal's
+real backend and artifact servers with your token: no stub. It also checks
+`rules_jvm_external` lock formats v2 and v3, and the CLI's Gradle flow on
+[`e2e/gradle`](e2e/gradle). It needs a CLI with `seal fix --lockfile`, and it
+doesn't run in CI.
+
+```sh
+export SEAL_TOKEN=... SEAL_PROJECT=...
+cd e2e && SEAL_CLI_PATH=/abs/path/to/seal ./live_test.sh
+```
+
 ## License
 
 [MIT](LICENSE)

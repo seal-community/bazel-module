@@ -1,0 +1,23 @@
+plugins {
+    id 'application'
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation 'org.apache.commons:commons-lang3:3.12.0'
+}
+
+application {
+    mainClass = 'e2e.Main'
+}
+
+// Prints where Gradle takes commons-lang3 from, so the live test can show the sealed copy.
+tasks.register('printClasspath') {
+    def classpath = configurations.runtimeClasspath
+    doLast {
+        classpath.files.findAll { it.name.startsWith('commons-lang3') }.each { println "classpath: ${it}" }
+    }
+}
