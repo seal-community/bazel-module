@@ -43,6 +43,19 @@ def _seal_cli(rctx):
 def _dest(label):
     return label.package + "/" + label.name if label.package else label.name
 
+def _patch_paths(text):
+    """Files under `patchedDependencies`: `path:` in pnpm-lock.yaml (pnpm 10 and earlier), values in pnpm-workspace.yaml (pnpm 11)."""
+    paths, inside = [], False
+    for line in text.splitlines():
+        if line and not line[0].isspace():
+            inside = line.rstrip() == "patchedDependencies:"
+            continue
+        key, _, value = line.strip().partition(":")
+        value = value.strip().strip("'\"")
+        if inside and value.endswith(".patch") and key.strip("'\"") != "hash":
+            paths.append(value)
+    return paths
+
 def _sealed_repository_impl(rctx):
     token = rctx.getenv("SEAL_TOKEN", "")
     required = rctx.getenv("SEAL_REQUIRED", "") in ["1", "true", "yes"]
@@ -55,6 +68,15 @@ def _sealed_repository_impl(rctx):
         if path.exists:
             rctx.file(_dest(label), rctx.read(path), executable = False)
             exported.setdefault(label.package, []).append(label.name)
+
+            # rules_js applies pnpm patches from the lockfile's repository, so they come along.
+            if label.name.endswith((".yaml", ".yml")):
+                for patch in _patch_paths(rctx.read(path)):
+                    patch_label = label.same_package_label(patch)
+                    rctx.watch(patch_label)
+                    if patch not in exported[label.package] and rctx.path(patch_label).exists:
+                        rctx.file(_dest(patch_label), rctx.read(patch_label), executable = False)
+                        exported[label.package].append(patch)
 
     if not token and required:
         fail("SEAL_REQUIRED is set but SEAL_TOKEN is empty. Export SEAL_TOKEN and SEAL_PROJECT in the shell that runs Bazel to seal this build.")
