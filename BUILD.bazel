@@ -1,0 +1,4 @@
+exports_files(
+    ["seal-credential-helper"],
+    visibility = ["//visibility:public"],
+)

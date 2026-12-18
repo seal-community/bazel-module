@@ -1,0 +1,45 @@
+"""The `seal` module extension: creates the `@sealed` repository with sealed copies of lockfiles."""
+
+load("//private:sealed_repository.bzl", "sealed_repository")
+
+_lock = tag_class(attrs = {"lock": attr.label(mandatory = True, doc = "The lockfile to seal.")})
+
+_config = tag_class(attrs = {
+    "mode": attr.string(default = "remote", values = ["local", "remote", "all"], doc = "`seal fix --mode`."),
+    "actions_file": attr.label(doc = "`.seal-actions.yml`, for `mode = \"local\"`."),
+    "on_failure": attr.string(default = "fail", values = ["fail", "passthrough"], doc = "What to do when the CLI fails and SEAL_REQUIRED is not set."),
+    "cli_version": attr.string(doc = "Seal CLI release to use instead of the pinned one, e.g. \"0.3.401\"."),
+    "cli_sha256": attr.string_dict(doc = "sha256 per platform (`linux-amd64`, `darwin-arm64`, ...) for `cli_version`."),
+})
+
+def _seal_impl(mctx):
+    locks, siblings, config = [], [], None
+    for mod in mctx.modules:
+        for tag in mod.tags.pnpm:
+            locks.append(tag.lock)
+
+            # rules_js reads pnpm settings from the files next to the lockfile.
+            siblings += [tag.lock.same_package_label("package.json"), tag.lock.same_package_label("pnpm-workspace.yaml")]
+        locks += [tag.lock for tag in mod.tags.maven]
+        if mod.is_root and mod.tags.config:
+            config = mod.tags.config[0]
+    sealed_repository(
+        name = "sealed",
+        locks = locks,
+        siblings = siblings,
+        mode = config.mode if config else "remote",
+        actions_file = config.actions_file if config else None,
+        on_failure = config.on_failure if config else "fail",
+        cli_version = config.cli_version if config else "",
+        cli_sha256 = config.cli_sha256 if config else {},
+    )
+
+    # The sealed lockfiles depend on SEAL_TOKEN and on Seal's current fixes, so the
+    # result must not be recorded in MODULE.bazel.lock. In Bazel's terms, an extension
+    # that is safe to leave out of the lockfile is a "reproducible" one.
+    return mctx.extension_metadata(reproducible = True)
+
+seal = module_extension(
+    implementation = _seal_impl,
+    tag_classes = {"pnpm": _lock, "maven": _lock, "config": _config},
+)
