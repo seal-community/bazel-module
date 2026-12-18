@@ -57,7 +57,7 @@ def _sealed_repository_impl(rctx):
             exported.setdefault(label.package, []).append(label.name)
 
     if not token and required:
-        fail("SEAL_REQUIRED is set but SEAL_TOKEN is empty. Pass --repo_env=SEAL_TOKEN and --repo_env=SEAL_PROJECT to seal this build.")
+        fail("SEAL_REQUIRED is set but SEAL_TOKEN is empty. Export SEAL_TOKEN and SEAL_PROJECT in the shell that runs Bazel to seal this build.")
     if token:
         cli = _seal_cli(rctx)
         env = {"SEAL_TOKEN": token, "SEAL_PROJECT": rctx.getenv("SEAL_PROJECT", "")}
