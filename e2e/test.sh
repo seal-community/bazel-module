@@ -30,11 +30,14 @@ SERVER_PID=$!
 sleep 1
 kill -0 "$SERVER_PID" || fail "the stub server did not start"
 cp pnpm-lock.yaml "$OUT/pnpm-lock.yaml.orig"
+cp MODULE.bazel "$OUT/MODULE.bazel.orig"
 cleanup() {
   local status=$?
   kill "$SERVER_PID"
   wait "$SERVER_PID" 2>/dev/null || true
   cp "$OUT/pnpm-lock.yaml.orig" pnpm-lock.yaml
+  cp "$OUT/MODULE.bazel.orig" MODULE.bazel
+  rm -f .seal-config.yml
   exit "$status"
 }
 trap cleanup EXIT
@@ -62,7 +65,8 @@ if SEAL_REQUIRED=1 "$BAZEL" build //apps/web >"$OUT/required.log" 2>&1; then fai
 grep -q 'SEAL_REQUIRED is set but SEAL_TOKEN is empty' "$OUT/required.log" || fail "missing error message"
 echo "ok: $(grep -m1 -o 'SEAL_REQUIRED is set[^.]*' "$OUT/required.log")"
 
-export SEAL_TOKEN="$TOKEN" SEAL_PROJECT="$PROJECT" SEAL_REQUIRED=1
+# SEAL_E2E_PROBE: any SEAL_* variable in Bazel's environment reaches the CLI.
+export SEAL_TOKEN="$TOKEN" SEAL_PROJECT="$PROJECT" SEAL_REQUIRED=1 SEAL_E2E_PROBE=reached
 
 step "With SEAL_TOKEN: both lockfiles are sealed"
 expect_output //apps/web 'lodash 4.17.21-sp1'
@@ -72,6 +76,8 @@ expect_runs 2 "one run per lockfile"
 # The CLI names a new Seal project after the lockfile's folder: the workspace's, not a scratch folder.
 [ "$(grep -c ' dir=e2e ' "$OUT/cli.log")" = 2 ] || fail "the CLI should run in a folder named after the workspace: $(cat "$OUT/cli.log")"
 echo "ok: the CLI runs in a folder named e2e"
+[ "$(grep -c ' probe=reached$' "$OUT/cli.log")" = 2 ] || fail "SEAL_E2E_PROBE did not reach the CLI: $(cat "$OUT/cli.log")"
+echo "ok: SEAL_E2E_PROBE from Bazel's environment reached the CLI"
 
 step "Bazel downloads the sealed artifacts with the credential helper's header"
 # Fetch again with an empty repository cache so that Bazel has to download them.
@@ -121,9 +127,25 @@ echo "# e2e" >>pnpm-lock.yaml
 SEAL_EPOCH=2 build
 expect_new_runs 4 "pnpm-lock.yaml changed"
 cp "$OUT/pnpm-lock.yaml.orig" pnpm-lock.yaml
+
+echo 'project-name: e2e-from-config' >.seal-config.yml
+printf '\nseal.config(config_file = "//:.seal-config.yml")\n' >>MODULE.bazel
+SEAL_EPOCH=2 build
+expect_new_runs 6 "pnpm-lock.yaml restored, config_file added"
+[ "$(tail -2 "$OUT/cli.log" | grep -c "files=\['.seal-config.yml', ")" = 2 ] || fail "config_file was not copied next to the lockfiles: $(tail -2 "$OUT/cli.log")"
+echo "ok: .seal-config.yml is next to each lockfile the CLI fixes"
+echo '# edited' >>.seal-config.yml
+SEAL_EPOCH=2 build
+expect_new_runs 8 ".seal-config.yml edited"
+touch .seal-config.yml
+SEAL_EPOCH=2 build
+expect_new_runs 8 ".seal-config.yml touched, content unchanged"
+cp "$OUT/MODULE.bazel.orig" MODULE.bazel
+rm .seal-config.yml
+
 SEAL_EPOCH=2 SEAL_TOKEN=wrong-token SEAL_REQUIRED= "$BAZEL" build //apps/web >"$OUT/wrong-token.log" 2>&1 && fail "a rejected token should fail the build"
 grep -q 'seal (stub): could not download' "$OUT/wrong-token.log" || fail "the CLI did not run again for the new token"
-expect_new_runs 4 "SEAL_TOKEN changed (the stub CLI failed before logging)"
+expect_new_runs 8 "SEAL_TOKEN changed (the stub CLI failed before logging)"
 echo "ok: CLI failure fails the build by default"
 
 printf '\nAll checks passed.\n'

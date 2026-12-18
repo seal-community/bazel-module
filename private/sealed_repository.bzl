@@ -80,6 +80,9 @@ def _sealed_repository_impl(rctx):
                         rctx.file(_dest(patch_label), rctx.read(patch_label), executable = False)
                         exported[label.package].append(patch)
 
+    if rctx.attr.config_file:
+        rctx.watch(rctx.attr.config_file)
+
     if not token and required:
         fail("SEAL_REQUIRED is set but SEAL_TOKEN is empty. Export SEAL_TOKEN and SEAL_PROJECT in the shell that runs Bazel to seal this build.")
     if token:
@@ -91,6 +94,10 @@ def _sealed_repository_impl(rctx):
             rctx.file(work + "/" + cli_name, rctx.read(label), executable = False)
             if rctx.attr.actions_file:
                 rctx.file(work + "/.seal-actions.yml", rctx.read(rctx.attr.actions_file), executable = False)
+
+            # The CLI loads .seal-config.yml from the folder it fixes.
+            if rctx.attr.config_file:
+                rctx.file(work + "/.seal-config.yml", rctx.read(rctx.attr.config_file), executable = False)
             cmd = [cli, "fix", "--mode", rctx.attr.mode, "--lockfile", str(rctx.path(work))]
             result = rctx.execute(cmd, environment = env, timeout = 600, quiet = False)
             if result.return_code == 0:
@@ -115,6 +122,7 @@ sealed_repository = repository_rule(
         "siblings": attr.label_list(),
         "mode": attr.string(),
         "actions_file": attr.label(),
+        "config_file": attr.label(),
         "on_failure": attr.string(),
         "cli_version": attr.string(),
         "cli_sha256": attr.string_dict(),

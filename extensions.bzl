@@ -7,6 +7,7 @@ _lock = tag_class(attrs = {"lock": attr.label(mandatory = True, doc = "The lockf
 _config = tag_class(attrs = {
     "mode": attr.string(default = "remote", values = ["local", "remote", "all"], doc = "`seal fix --mode`."),
     "actions_file": attr.label(doc = "`.seal-actions.yml`, for `mode = \"local\"`."),
+    "config_file": attr.label(doc = "`.seal-config.yml` for the CLI. Environment variables (`SEAL_*`) take precedence over it."),
     "on_failure": attr.string(default = "fail", values = ["fail", "passthrough"], doc = "What to do when the CLI fails and SEAL_REQUIRED is not set."),
     "cli_version": attr.string(doc = "Seal CLI release to use instead of the pinned one, e.g. \"0.3.401\"."),
     "cli_sha256": attr.string_dict(doc = "sha256 per platform (`linux-amd64`, `darwin-arm64`, ...) for `cli_version`."),
@@ -33,6 +34,7 @@ def _seal_impl(mctx):
         siblings = siblings,
         mode = config.mode if config else "remote",
         actions_file = config.actions_file if config else None,
+        config_file = config.config_file if config else None,
         on_failure = config.on_failure if config else "fail",
         cli_version = config.cli_version if config else "",
         cli_sha256 = config.cli_sha256 if config else {},

@@ -92,6 +92,10 @@ Bazel caches each helper answer for 30 minutes (`--credential_helper_cache_durat
 If you set or change `SEAL_TOKEN` while a Bazel server is running, run
 `bazel shutdown` first.
 
+Build machines must reach `npm.sealsecurity.io` and `maven.sealsecurity.io`
+(Bazel downloads the sealed packages from there), and the Seal endpoints the CLI
+uses (`cli.sealsecurity.io`, `authorization.sealsecurity.io`).
+
 ### CI
 
 Set the variables in the environment of the `bazel` command. No flags are
@@ -122,13 +126,24 @@ explicitly, use the name-only form, which reads the value from the environment:
 | `SEAL_EPOCH` | Any value. A new value runs the CLI again, which picks up versions Seal sealed since the last run. |
 | `SEAL_CLI_PATH` | Absolute path to a local `seal` binary to use instead of the pinned release. For development. |
 
+Every other `SEAL_*` variable in the environment of the `bazel` command also
+reaches the CLI, so CLI settings can be set the way the CLI documents them.
+They can also come from a `.seal-config.yml` (see `config_file` below).
+Environment variables take precedence over it.
+
 `@sealed` runs again only when a lockfile's content (or the copied
-`package.json` / `pnpm-workspace.yaml`) changes, or when one of the variables
-above other than `SEAL_TOKEN` changes. Otherwise Bazel reuses the result,
-including after a server restart. Bazel would store and print the value of a
-variable it watches, so it doesn't watch `SEAL_TOKEN`: after you set it for the
-first time without also setting `SEAL_REQUIRED`, change `SEAL_EPOCH` to seal
-the next build.
+`package.json` / `pnpm-workspace.yaml`, or `config_file`) changes, or when one
+of the variables above other than `SEAL_TOKEN` changes. Otherwise Bazel reuses
+the result, including after a server restart. Changing another `SEAL_*`
+variable doesn't run it again.
+
+Changing only `SEAL_TOKEN` doesn't run `@sealed` again. Bazel records the value
+of each variable it watches in its marker files, which `bazel vendor` copies,
+and prints it when it changes, so the module deliberately doesn't watch the
+token. After you add a token on a machine that already built without one, change
+`SEAL_EPOCH` or run `bazel fetch --force` to seal the next build. With
+`SEAL_REQUIRED=1`, a build without a token fails, so there is no unsealed
+result to reuse.
 
 ## Settings
 
@@ -138,6 +153,7 @@ Optional, in the root module:
 seal.config(
     mode = "remote",        # seal fix --mode: "remote" (rules set in Seal), "local" or "all"
     actions_file = "//:.seal-actions.yml",  # for mode = "local"
+    config_file = "//:.seal-config.yml",    # the CLI's settings file
     on_failure = "fail",    # or "passthrough": use the original lockfile when the CLI fails
     cli_version = "0.3.401",
     cli_sha256 = {
@@ -150,6 +166,10 @@ seal.config(
 )
 ```
 
+- `config_file` is copied next to each lockfile as `.seal-config.yml`, where the
+  CLI loads it, and an edit to it runs `@sealed` again. Without it, the CLI
+  sees no `.seal-config.yml`, because it runs on copies of the lockfiles. Don't
+  put the token in it: the file is copied into Bazel's output base.
 - `on_failure` applies when Seal is unreachable or the CLI fails. With
   `SEAL_REQUIRED=1` the build fails either way.
 - Each module release pins a CLI version and its checksums. Set `cli_version`
@@ -175,6 +195,17 @@ seal.config(
 - `npm_translate_lock(update_pnpm_lock = True)` is not supported with a lockfile
   from `@sealed`. Update `pnpm-lock.yaml` with `pnpm install --lockfile-only`.
 
+## Limitations
+
+- A pnpm patch (`patchedDependencies`) whose lines changed in the sealed
+  version doesn't apply, and the fetch fails.
+- A sealed Maven artifact gets a new version (`+spN`), so versioned labels such
+  as `@maven//:<group>_<artifact>_<version>` change. Use the unversioned labels
+  (`@maven//:<group>_<artifact>`).
+- Only plain jars are sealed in `maven_install.json`. Shaded copies of a
+  package inside another jar are not sealed.
+- Silence rules are not applied in lockfile mode.
+
 ## Testing
 
 [`e2e/`](e2e) is a Bzlmod workspace that uses the module: a pnpm workspace
@@ -189,10 +220,13 @@ cd e2e && ./test.sh
 ```
 
 [`e2e/live_test.sh`](e2e/live_test.sh) runs the same workspace against Seal's
-real backend and artifact servers with your token: no stub. It also checks
-`rules_jvm_external` lock formats v2 and v3, and the CLI's Gradle flow on
-[`e2e/gradle`](e2e/gradle). It needs a CLI with `seal fix --lockfile`, and it
-doesn't run in CI.
+real backend and artifact servers with your token: no stub. It checks what
+ships, not only the lockfiles: [`e2e/tools`](e2e/tools) downloads the sealed
+packages independently and compares them byte for byte with the app's runfiles,
+the Java classpath and `_deploy.jar`, and the JS and Java images. It also checks
+`rules_jvm_external` lock formats v2 and v3, `config_file`, and the CLI's
+Gradle flow on [`e2e/gradle`](e2e/gradle). It needs a CLI with
+`seal fix --lockfile`, and it doesn't run in CI.
 
 ```sh
 export SEAL_TOKEN=... SEAL_PROJECT=...

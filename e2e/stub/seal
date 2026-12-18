@@ -7,7 +7,7 @@ Makes the same lockfile edits the CLI will make, using out/fixtures.json:
                       metadata and record hash updated, listed under Seal's repository
 Like the CLI, it first downloads each sealed artifact from the Seal server with
 SEAL_PROJECT:SEAL_TOKEN, so it fails when the server is down or rejects the token.
-Every run is appended to out/cli.log.
+Every run is appended to out/cli.log, with the files in <dir> and $SEAL_E2E_PROBE.
 """
 
 import base64
@@ -99,7 +99,7 @@ def main(argv: list[str]) -> None:
         if os.path.exists(os.path.join(directory, name)):
             fixed += fixer(os.path.join(directory, name), fixtures)
     with open(os.path.join(OUT, "cli.log"), "a") as log:
-        log.write(f"{time.time():.0f} mode={argv[2]} dir={os.path.basename(directory)} files={sorted(os.listdir(directory))} sealed={fixed}\n")
+        log.write(f"{time.time():.0f} mode={argv[2]} dir={os.path.basename(directory)} files={sorted(os.listdir(directory))} sealed={fixed} probe={os.environ.get('SEAL_E2E_PROBE', '')}\n")
     print(f"seal (stub): sealed {', '.join(fixed) or 'nothing'}")
 
 
