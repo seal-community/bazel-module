@@ -13,14 +13,15 @@ _config = tag_class(attrs = {
 })
 
 def _seal_impl(mctx):
-    locks, siblings, config = [], [], None
+    # Each lockfile maps to the file name the Seal CLI looks for.
+    locks, siblings, config = {}, [], None
     for mod in mctx.modules:
         for tag in mod.tags.pnpm:
-            locks.append(tag.lock)
+            locks[tag.lock] = "pnpm-lock.yaml"
 
             # rules_js reads pnpm settings from the files next to the lockfile.
             siblings += [tag.lock.same_package_label("package.json"), tag.lock.same_package_label("pnpm-workspace.yaml")]
-        locks += [tag.lock for tag in mod.tags.maven]
+        locks |= {tag.lock: "maven_install.json" for tag in mod.tags.maven}
         if mod.is_root and mod.tags.config:
             config = mod.tags.config[0]
     sealed_repository(

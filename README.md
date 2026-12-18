@@ -52,8 +52,9 @@ use_repo(maven, "maven")
 ```
 
 Add one `seal.pnpm` or `seal.maven` tag per lockfile. Each lockfile keeps its
-path inside `@sealed`, so `//frontend:pnpm-lock.yaml` becomes
-`@sealed//frontend:pnpm-lock.yaml`. For pnpm, the module also copies the
+path and name inside `@sealed`, so `//frontend:pnpm-lock.yaml` becomes
+`@sealed//frontend:pnpm-lock.yaml`. Any file name works, including
+rules_jvm_external's default `rules_jvm_external++maven+maven_install.json`. For pnpm, the module also copies the
 `package.json` and `pnpm-workspace.yaml` next to the lockfile, because
 `rules_js` reads pnpm settings such as `onlyBuiltDependencies` from them.
 Workspace packages still link from your own repository.

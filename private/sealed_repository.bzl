@@ -49,7 +49,7 @@ def _sealed_repository_impl(rctx):
     rctx.getenv("SEAL_EPOCH")  # Read only so that a new value runs this rule again.
 
     exported = {"": []}
-    for label in rctx.attr.locks + rctx.attr.siblings:
+    for label in list(rctx.attr.locks) + rctx.attr.siblings:
         path = rctx.path(label)
         rctx.watch(path)
         if path.exists:
@@ -61,15 +61,15 @@ def _sealed_repository_impl(rctx):
     if token:
         cli = _seal_cli(rctx)
         env = {"SEAL_TOKEN": token, "SEAL_PROJECT": rctx.getenv("SEAL_PROJECT", "")}
-        for i, label in enumerate(rctx.attr.locks):
+        for i, (label, cli_name) in enumerate(rctx.attr.locks.items()):
             work = "{}/{}".format(_WORK, i)
-            rctx.file(work + "/" + label.name, rctx.read(label), executable = False)
+            rctx.file(work + "/" + cli_name, rctx.read(label), executable = False)
             if rctx.attr.actions_file:
                 rctx.file(work + "/.seal-actions.yml", rctx.read(rctx.attr.actions_file), executable = False)
             cmd = [cli, "fix", "--mode", rctx.attr.mode, "--lockfile", str(rctx.path(work))]
             result = rctx.execute(cmd, environment = env, timeout = 600, quiet = False)
             if result.return_code == 0:
-                rctx.file(_dest(label), rctx.read(work + "/" + label.name), executable = False)
+                rctx.file(_dest(label), rctx.read(work + "/" + cli_name), executable = False)
             elif required or rctx.attr.on_failure == "fail":
                 fail("seal fix failed for {} (exit code {}):\n{}{}".format(label, result.return_code, result.stdout, result.stderr))
             else:
@@ -86,7 +86,7 @@ def _sealed_repository_impl(rctx):
 sealed_repository = repository_rule(
     implementation = _sealed_repository_impl,
     attrs = {
-        "locks": attr.label_list(),
+        "locks": attr.label_keyed_string_dict(),
         "siblings": attr.label_list(),
         "mode": attr.string(),
         "actions_file": attr.label(),
