@@ -82,9 +82,10 @@ def _sealed_repository_impl(rctx):
         fail("SEAL_REQUIRED is set but SEAL_TOKEN is empty. Export SEAL_TOKEN and SEAL_PROJECT in the shell that runs Bazel to seal this build.")
     if token:
         cli = _seal_cli(rctx)
-        env = {"SEAL_TOKEN": token, "SEAL_PROJECT": rctx.getenv("SEAL_PROJECT", "")}
+        env = {"SEAL_TOKEN": token, "SEAL_PROJECT": rctx.getenv("SEAL_PROJECT", ""), "SEAL_PROJECT_NAME": rctx.getenv("SEAL_PROJECT_NAME", "")}
         for i, (label, cli_name) in enumerate(rctx.attr.locks.items()):
-            work = "{}/{}".format(_WORK, i)
+            # The CLI names a new project after this folder, so it gets the name of the lockfile's folder in the repository.
+            work = "{}/{}/{}".format(_WORK, i, label.package.split("/")[-1] or rctx.workspace_root.basename)
             rctx.file(work + "/" + cli_name, rctx.read(label), executable = False)
             if rctx.attr.actions_file:
                 rctx.file(work + "/.seal-actions.yml", rctx.read(rctx.attr.actions_file), executable = False)

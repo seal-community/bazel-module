@@ -69,6 +69,9 @@ expect_output //apps/web 'lodash 4.17.21-sp1'
 expect_output //apps/web 'Hello, Bazel!' >/dev/null
 expect_output //java:app 'commons-lang3 sealed: true'
 expect_runs 2 "one run per lockfile"
+# The CLI names a new Seal project after the lockfile's folder: the workspace's, not a scratch folder.
+[ "$(grep -c ' dir=e2e ' "$OUT/cli.log")" = 2 ] || fail "the CLI should run in a folder named after the workspace: $(cat "$OUT/cli.log")"
+echo "ok: the CLI runs in a folder named e2e"
 
 step "Bazel downloads the sealed artifacts with the credential helper's header"
 # Fetch again with an empty repository cache so that Bazel has to download them.

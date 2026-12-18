@@ -117,6 +117,7 @@ explicitly, use the name-only form, which reads the value from the environment:
 | --- | --- |
 | `SEAL_TOKEN` | Seal access token. When it is not set, `@sealed` holds unchanged copies of the lockfiles. |
 | `SEAL_PROJECT` | Seal project ID. The CLI uses it to report and pick fixes, and the credential helper uses it as the user name. |
+| `SEAL_PROJECT_NAME` | Name for a new Seal project. Without it, the CLI names the project after the lockfile's folder, or your workspace folder for a lockfile at the root. |
 | `SEAL_REQUIRED` | `1` fails the build when `SEAL_TOKEN` is missing or the CLI fails. Set it in CI, so a misconfigured job can't ship an unsealed build. |
 | `SEAL_EPOCH` | Any value. A new value runs the CLI again, which picks up versions Seal sealed since the last run. |
 | `SEAL_CLI_PATH` | Absolute path to a local `seal` binary to use instead of the pinned release. For development. |
