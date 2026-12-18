@@ -93,7 +93,8 @@ for blob in bazel-bin/apps/web/image_oci_layout/blobs/sha256/*; do
   manifest=$(tar -tzf "$blob" 2>/dev/null | grep -E '/lodash@4\.17\.21/node_modules/lodash/package\.json$' || true)
   [ -n "$manifest" ] || continue
   found=$(tar -xzOf "$blob" "$manifest" | python3 -c 'import json, sys; print(json.load(sys.stdin)["version"])')
-  tar -tzf "$blob" | grep -q '/lodash/SEALED_BY_SEAL_STUB$' || fail "sealed marker missing from the image"
+  # grep without -q reads all of tar's output; with -q GNU tar fails on the closed pipe.
+  tar -tzf "$blob" | grep '/lodash/SEALED_BY_SEAL_STUB$' >/dev/null || fail "sealed marker missing from the image"
 done
 [ "$found" = "4.17.21-sp1" ] || fail "image has lodash '$found', expected 4.17.21-sp1"
 echo "ok: image layer has lodash $found"
