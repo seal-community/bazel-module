@@ -4,5 +4,4 @@ module(
     name = "seal_security",
     version = "0.0.0",
     bazel_compatibility = [">=7.1.0"],
-    compatibility_level = 1,
 )

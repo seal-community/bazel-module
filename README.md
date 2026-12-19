@@ -28,7 +28,7 @@ Container images built from these targets, for example with `rules_img` or
 ### `MODULE.bazel`
 
 ```starlark
-bazel_dep(name = "seal_security", version = "0.1.0")
+bazel_dep(name = "seal_security", version = "0.1.1")
 
 seal = use_extension("@seal_security//:extensions.bzl", "seal")
 seal.pnpm(lock = "//:pnpm-lock.yaml")
@@ -65,11 +65,11 @@ Bazel fetches the module from this repository at the release tag, so add a
 `git_override` next to the `bazel_dep` (the build machine needs `git`):
 
 ```starlark
-bazel_dep(name = "seal_security", version = "0.1.0")
+bazel_dep(name = "seal_security", version = "0.1.1")
 git_override(
     module_name = "seal_security",
     remote = "https://github.com/seal-community/bazel-module.git",
-    tag = "v0.1.0",
+    tag = "v0.1.1",
 )
 ```
 
