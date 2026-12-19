@@ -1,0 +1,16 @@
+{
+  "homepage": "https://github.com/seal-community/bazel-module",
+  "maintainers": [
+    {
+      "name": "Seal Security",
+      "email": "support@sealsecurity.io",
+      "github": "seal-devops",
+      "github_user_id": 139681404
+    }
+  ],
+  "repository": [
+    "github:seal-community/bazel-module"
+  ],
+  "versions": [],
+  "yanked_versions": {}
+}
